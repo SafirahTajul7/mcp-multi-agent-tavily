@@ -28,6 +28,11 @@ async def main():
         print("Error: GEMINI_API_KEY not found in environment variables.")
         return
     
+    tavily_api_key = os.getenv("TAVILY_API_KEY")
+    if not tavily_api_key:
+        print("Error: TAVILY_API_KEY not found in environment variables.")
+        return
+    
     #Path to local MCP server script
     RANDOM_NUMBER_SCRIPT = os.path.join(os.getcwd(), "server", "stdio", "random_number.py")
 
@@ -45,6 +50,10 @@ async def main():
             "url": "http://localhost:8000/mcp",
             "transport": "streamable_http"
         },
+        "tavily_search": {
+            "url": f"https://mcp.tavily.com/mcp/?tavilyApiKey={tavily_api_key}",
+            "transport": "streamable_http"
+        }
     })
 
 
@@ -66,15 +75,17 @@ async def main():
     #________________________________________________________
     try:
         async with client.session("random_number") as rn_session, \
-                    client.session("roll_dice") as rd_session:
+                    client.session("roll_dice") as rd_session, \
+                    client.session("tavily_search") as ts_session:
     
             print("Fetching tool schemas in parallel...")
 
             rn_task = load_mcp_tools(rn_session)
             rd_task = load_mcp_tools(rd_session)
+            ts_task = load_mcp_tools(ts_session)
 
-            rn_tools, rd_tools = await asyncio.gather(rn_task, rd_task)
-            all_tools = rn_tools + rd_tools 
+            rn_tools, rd_tools, ts_tools = await asyncio.gather(rn_task, rd_task, ts_task)
+            all_tools = rn_tools + rd_tools + ts_tools 
 
             print(f"Connected! Loaded {len(all_tools)} tools.")
             for t in all_tools:
@@ -88,8 +99,10 @@ async def main():
                 ROLE: Reasoning Assistant with MCP Tool Access.
                 CONSTRAINTS:
                 1. Analyze intent before tool selection.
-                2. Final output must be samitized: Strip internal metadata and JSON.
-                3. Provide natural language synthesis of tool results.
+                2. You CAN answer general knowledge questions using your own training data.
+                3. Use tools ONLY when the task requires them (e.g., rolling dice, generating numbers, searching the web).
+                4. Final output must be sanitized: Strip internal metadata and JSON.
+                5. Provide natural language synthesis of tool results.
             """
 
             #Returns a compiled state machine that can be invoked with a query
@@ -116,7 +129,7 @@ async def main():
             #Handles complex List-based content blocks common in 2026 models.
             #________________________________________________________
             try:
-                user_query = "Roll 2 dice for me until you get 6 for both, then let me know how many times."
+                user_query = "Who is the Prime Minister of Malaysia and then roll a dice for luck?"
                 print(f"\nUser: {user_query}\n Thinking...")
 
                 result = await execute_with_retry(user_query)

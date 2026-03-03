@@ -1,19 +1,19 @@
-# MCP Multi-Server Agent Exercise
+# MCP Multi-Server Agent with Tavily Search
 
-A multi-server **Model Context Protocol (MCP)** agent built with LangChain and Google Gemini 2.5 Flash. This project demonstrates how to orchestrate multiple MCP tool servers using different transport protocols (stdio and streamable HTTP).
+A multi-server **Model Context Protocol (MCP)** agent built with LangChain and Google Gemini 2.5 Flash. This project demonstrates how to orchestrate multiple MCP tool servers using different transport protocols (stdio and streamable HTTP), including **Tavily AI Search** for real-time web search capabilities.
 
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────┐
-│              main.py (Agent)                │
-│         Gemini 2.5 Flash + LangChain        │
-├─────────────┬───────────────────────────────┤
-│   stdio     │      streamable_http          │
-├─────────────┼───────────────────────────────┤
-│ random_num  │  roll_dice (localhost:8000)    │
-│ server      │  server                       │
-└─────────────┴───────────────────────────────┘
+┌──────────────────────────────────────────────────────┐
+│                main.py (Agent)                       │
+│           Gemini 2.5 Flash + LangChain               │
+├─────────────┬──────────────────┬─────────────────────┤
+│   stdio     │  streamable_http │   streamable_http   │
+├─────────────┼──────────────────┼─────────────────────┤
+│ random_num  │  roll_dice       │  tavily_search      │
+│ server      │  (localhost:8000)│  (mcp.tavily.com)   │
+└─────────────┴──────────────────┴─────────────────────┘
 ```
 
 ## MCP Servers
@@ -22,6 +22,7 @@ A multi-server **Model Context Protocol (MCP)** agent built with LangChain and G
 |--------|-----------|------|-------------|
 | `random_number` | stdio | `get_number` | Generates a random number (1-100) |
 | `roll_dice` | streamable HTTP | `roll_dice_random` | Rolls N 6-sided dice |
+| `tavily_search` | streamable HTTP | `tavily_search` | Real-time web search via Tavily AI |
 
 ## Project Structure
 
@@ -36,7 +37,6 @@ mcp/
 │       │   └── roll_dice.py         # HTTP MCP server (dice roller)
 │       └── stdio/
 │           └── random_number.py     # Stdio MCP server (random number)
-├── frontend/                        # (Future use)
 ├── .gitignore
 └── README.md
 ```
@@ -45,13 +45,14 @@ mcp/
 
 - Python 3.12+
 - Google Gemini API Key ([Get one here](https://aistudio.google.com/apikey))
+- Tavily API Key ([Get one here](https://tavily.com))
 
 ## Setup
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/SafirahTajul7/mcp-multi-agent-exercise.git
-   cd mcp-multi-agent-exercise
+   git clone https://github.com/SafirahTajul7/mcp-multi-agent-tavily.git
+   cd mcp-multi-agent-tavily
    ```
 
 2. **Create virtual environment**
@@ -70,6 +71,7 @@ mcp/
 4. **Create `.env` file** in the `backend/` folder
    ```env
    GEMINI_API_KEY=your_gemini_api_key_here
+   TAVILY_API_KEY=your_tavily_api_key_here
    ```
 
 ## Running
@@ -94,19 +96,31 @@ python main.py
 ```
 Connecting to MCP servers...
 Fetching tool schemas in parallel...
-Connected! Loaded 2 tools.
+Connected! Loaded 5 tools.
  - Ready: get_number
  - Ready: roll_dice_random
+ - Ready: tavily_search
+ - Ready: tavily_extract
+ - Ready: tavily_crawl
 
-User: Roll 2 dice for me until you get 6 for both, then let me know how many times.
+User: Who is the Prime Minister of Malaysia and then roll a dice for luck?
  Thinking...
 
 ==================================================
 Final Response:
 ==================================================
-I rolled the dice 4 times before getting 6 for both!
+The current Prime Minister of Malaysia is Anwar Ibrahim.
+I rolled a dice for luck and got a 4! 🎲
 ==================================================
 ```
+
+## Features
+
+- **Multi-Server MCP Orchestration** — Connects to 3 MCP servers simultaneously (stdio + HTTP + cloud)
+- **Tavily AI Web Search** — Real-time web search for up-to-date information
+- **Parallel Tool Loading** — Fetches all tool schemas concurrently using `asyncio.gather`
+- **Resilient Execution** — Exponential backoff retry with Tenacity (3 attempts)
+- **Multimodal Response Parsing** — Handles both string and list-based content blocks
 
 ## Tech Stack
 
@@ -114,5 +128,6 @@ I rolled the dice 4 times before getting 6 for both!
 - **Framework**: LangChain + LangGraph
 - **Protocol**: Model Context Protocol (MCP)
 - **MCP Adapters**: langchain-mcp-adapters
+- **Search**: Tavily AI (via MCP)
 - **Transports**: stdio, streamable HTTP (FastMCP + Uvicorn)
 - **Resilience**: Tenacity (exponential backoff retry)
